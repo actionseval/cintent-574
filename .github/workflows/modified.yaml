@@ -1,0 +1,54 @@
+name: Build
+
+# CINTENT >> MANUAL_TRIGGER
+# on:
+#   push:
+#     branches: [ "main", "release/*" ]
+#   pull_request:
+#     branches: [ "main", "release/*" ]
+on: [repository_dispatch, workflow_dispatch]
+
+jobs:
+  build:
+    name: Python version
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # CINTENT >> REMOVE_MATRIX
+        # python-version: ["3.9", "3.10", "3.11", "3.12"]
+        python-version: ["3.12"]
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install poetry
+      run: pipx install poetry==1.6.1
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+        # CINTENT >> REMOVE_CACHE
+        # cache: 'poetry'
+
+    # CINTENT >> INSERT_CINTENT
+    - uses: JavidDitty/setup-cintent@3e5b2faf83a2ad32c22a1cd0f86f5f20ea53a5ab
+
+    - name: Install dependencies
+      run: |
+        poetry env use ${{ matrix.python-version }}
+        poetry install --all-extras --with dev
+        poetry run pip install "torch<3.0" -i https://download.pytorch.org/whl/cpu
+        poetry run pip install "pytorch-lightning<3.0"
+
+    - name: Test with pytest
+      run: make test
+
+    # CINTENT >> INSERT_CINTENT
+    - name: Upload CIntent Artifacts
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: ${{ env.CINTENT_ARTIFACT_NAME }}
+        path: ${{ env.CINTENT_LOGS }}
